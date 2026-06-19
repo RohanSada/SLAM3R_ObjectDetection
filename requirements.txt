@@ -1,0 +1,23 @@
+# Core SLAM3R dependencies
+roma
+gradio
+matplotlib
+tqdm
+opencv-python
+scipy
+einops
+trimesh
+tensorboard
+pyglet<2
+huggingface-hub[torch]>=0.22
+pycuda
+viser
+
+# Visualization and evaluation
+open3d
+imageio[ffmpeg]
+scikit-image
+
+# 3D detection extensions
+safetensors
+ultralytics

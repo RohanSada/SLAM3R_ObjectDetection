@@ -231,7 +231,9 @@ def get_args():
     p.add_argument("--iou_thresholds", type=float, nargs="+",
                    default=[0.25, 0.50],
                    help="3D IoU thresholds for AP computation")
-    p.add_argument("--split_ratio", type=float, default=0.2,
+    p.add_argument("--split", type=str, default="val", choices=["train", "val"],
+                   help="Dataset split to evaluate (use val to match training validation)")
+    p.add_argument("--split_ratio", type=float, default=0.8,
                    help="Train/val split ratio (must match training)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--batch_size", type=int, default=1)
@@ -259,7 +261,7 @@ def main():
     val_dataset = Detection3DDataset(
         annotations_path=args.annotations,
         data_root=args.data_root,
-        split="train",
+        split=args.split,
         split_ratio=args.split_ratio,
         seed=args.seed,
     )
