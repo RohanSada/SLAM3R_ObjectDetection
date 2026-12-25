@@ -132,6 +132,7 @@ class Slam3rBackbone(nn.Module):
         return dict(enc=tok[0], state=state, pos=pos,
                     pts=at(p1, fine).reshape(B, GRID, SUB, GRID, SUB, 3).permute(0, 1, 3, 2, 4, 5).flatten(1, 2).flatten(2, 3),
                     centre=at(p1, lattice(GRID).to(x.device)).flatten(1, 2),
+                    conf=at(o1['conf'].float(), fine),                               # (B,96,96), only used to draw the room
                     z=at(p1, mid)[..., 2],
                     src_pts=at(o2['pts3d'].float(), mid).reshape(2, B, DEPTH_GRID, DEPTH_GRID, 3).transpose(0, 1),
                     src_conf=at(o2['conf'].float(), mid).reshape(2, B, DEPTH_GRID, DEPTH_GRID).transpose(0, 1))
@@ -351,7 +352,7 @@ class ThreeDETR(nn.Module):
         n = self.n_query
         cut = lambda a, b: {k: torch.stack([o[k][:, a:b] for o in layers]) for k in ('logits', 'raw', 'box')}
         return dict(main=cut(0, n), extra=cut(n, None) if len(groups) > 1 else None,
-                    prop={k: v[None] for k, v in prop.items()}, log_s=log_s)
+                    prop={k: v[None] for k, v in prop.items()}, log_s=log_s, log_used=used)
 
 
 # ---------------------------------------------------------------- loss

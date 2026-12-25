@@ -2,13 +2,40 @@
 
 **[Rohan Sada](https://github.com/RohanSada)** · Rutgers University–New Brunswick
 
-Finds furniture and appliances in indoor videos and places a 3D box around each one: its class, position, size and rotation, in metres. The model works from RGB frames and the camera poses that ARKit records. It doesn't need the LiDAR depth.
+Finds furniture and appliances in indoor videos and places a 3D box around each one: its class, position, size and rotation, in metres. The model works from RGB frames and the camera poses that ARKit records. It doesn't need the LiDAR depth. For ordinary videos and photos, the camera poses are estimated.
 
-This repository has the full pipeline: dataset preparation, training, evaluation, results and inference.
+This repository has the full pipeline: dataset preparation, training, evaluation, results, inference and a [demo page](#demo-try-it-on-your-own-room) for your own videos.
 
 ![Detections in a room the model never saw during training](results/inference_example.jpg)
 
 *Output of `inference/infer.py` on validation video 42446137 (selected frames).*
+
+## Demo: try it on your own room
+
+![The demo page](results/demo.jpg)
+
+```bash
+git clone https://github.com/RohanSada/SLAM3R_ObjectDetection.git
+cd SLAM3R_ObjectDetection
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r demo/requirements.txt
+python demo/app.py
+```
+
+Then open http://127.0.0.1:7860. Everything runs on your computer, and your files stay on it. Tested with Python 3.11 on a Mac with 8 GB of memory. The first start downloads the model weights (2.9 GB).
+
+- **Upload** a video, 3 or more overlapping photos, or an ARKitScenes video id.
+- **See** the room in 3D with a box around each object, a table of sizes, and the frames with their boxes. The 3D room (`.glb`) and the boxes (`.json`) can be downloaded.
+- **For good results,** film one room for 10 to 60 seconds and move slowly. The model only sees the middle square of each frame, so upright videos lose the top and bottom.
+
+Your own videos have no ARKit data, so the camera's tilt, lens and path are worked out from SLAM3R's 3D points ([how](inference/ordinary_video.py)). The boxes are less exact than the scores below. In one validation room with 13 labelled objects:
+
+| Input | Objects found | False boxes | Scene mAP@0.25 |
+|---|---|---|---|
+| Video with ARKit camera poses | 11 | 0 | 0.86 |
+| Same video without any ARKit data | 10 | 1 | 0.74 |
+
+This is a single room, so take it as an example rather than a benchmark. Sizes are estimates.
 
 ## Results
 
@@ -62,29 +89,30 @@ training/       train.sh, train.sbatch    training commands and Slurm job
                 slam3r_3detr.py           model and loss
                 train_3detr.py            training, validation and report
                 arkit_eval.py             3D IoU, mAP and merging over a video
-inference/      infer.py                  run the trained model on a video
+inference/      infer.py                  run the trained model on a video or photos
+                ordinary_video.py         camera tilt, lens and path without ARKit
+demo/           app.py, scene3d.py        demo page (Gradio) and the 3D room
 results/        scores, training log, curves and example pictures
 slam3r/         the parts of SLAM3R that the model uses
 ```
 
-## Run the trained model
+## Run the model from the command line
 
-Tested with Python 3.11. A GPU is optional.
+Tested with Python 3.11. A GPU is optional: NVIDIA and Apple GPUs are used when available.
 
 ```bash
-git clone https://github.com/RohanSada/SLAM3R_ObjectDetection.git
-cd SLAM3R_ObjectDetection
+python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python inference/infer.py --video 42446137
+python inference/infer.py --video my_room.mp4         # an ordinary video
+python inference/infer.py --video folder_of_photos    # 3 or more overlapping photos of one room
+python inference/infer.py --video 42446137            # an ARKitScenes video
 ```
 
-`--video` takes an ARKitScenes video id (downloaded from Apple), a downloaded zip or an unpacked folder. The first run also downloads the weights: SLAM3R, DINOv2 and the [trained model](https://github.com/RohanSada/SLAM3R_ObjectDetection/releases), about 2.9 GB in total. On a Mac, add `--device mps` to use its GPU. This example then takes a little over a minute.
+ARKitScenes videos can be given as a video id (downloaded from Apple), a downloaded zip or an unpacked folder. They are prepared exactly as for the published scores. The first run also downloads the weights: SLAM3R, DINOv2 and the [trained model](https://github.com/RohanSada/SLAM3R_ObjectDetection/releases), about 2.9 GB in total.
 
-Results are saved in `outputs/42446137/`:
+Results are saved in `outputs/<name>/`:
 - `boxes.json`: one box per object in the room, plus the detections in every frame
 - `frames/`: every processed frame with its boxes drawn on it
-
-The script needs the camera poses that come with ARKitScenes videos, so it doesn't work on ordinary videos.
 
 ## Prepare the dataset
 

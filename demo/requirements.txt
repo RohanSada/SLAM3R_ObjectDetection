@@ -1,0 +1,4 @@
+# for demo/app.py, on top of ../requirements.txt
+gradio==5.14.0
+pydantic==2.10.6      # newer versions break this Gradio version
+trimesh==5.2.6

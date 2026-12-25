@@ -233,8 +233,19 @@ def save(path, obj):
 
 
 # ---------------------------------------------------------------- evaluation
+def decode(main, topk=50):
+    """Last decoder layer -> for each image dict(labels, scores, corners, box7) in its gravity frame, best score first."""
+    p, box = main['logits'][-1].float().sigmoid(), main['box'][-1].float()
+    B, Q, C = p.shape
+    s, flat = p.flatten(1).topk(min(topk, Q * C), dim=1)
+    box = box.gather(1, (flat // C)[..., None].expand(-1, -1, 7))
+    cor = box_corners(box).cpu().double().numpy()
+    s, c, box = s.cpu().numpy(), (flat % C).cpu().numpy(), box.cpu().double().numpy()
+    return [dict(labels=c[j], scores=s[j], corners=cor[j], box7=box[j]) for j in range(B)]
+
+
 @torch.no_grad()
-def predict(model, data, idx, a, dev, amp, modes, topk=50):
+def predict(model, data, idx, a, dev, amp, modes):
     model.eval()
     dl = DataLoader(torch.utils.data.Subset(data, list(idx)), batch_size=a.eval_batch, num_workers=a.workers, worker_init_fn=seed_worker,
                     pin_memory=dev == 'cuda')
@@ -246,13 +257,7 @@ def predict(model, data, idx, a, dev, amp, modes, topk=50):
         for m in modes:
             with amp():
                 o = model.detect(f, b['R_gc'], m)['main']
-            p, box = o['logits'][-1].float().sigmoid(), o['box'][-1].float()
-            B, Q, C = p.shape
-            s, flat = p.flatten(1).topk(min(topk, Q * C), dim=1)
-            box = box.gather(1, (flat // C)[..., None].expand(-1, -1, 7))
-            cor = box_corners(box).cpu().double().numpy()
-            s, c, box = s.cpu().numpy(), (flat % C).cpu().numpy(), box.cpu().double().numpy()
-            out[m] += [dict(labels=c[j], scores=s[j], corners=cor[j], box7=box[j]) for j in range(B)]
+            out[m] += decode(o)
         if len(dl) > 100 and k % 100 == 99:
             print(f'  predicting {k + 1}/{len(dl)} batches, {time.time() - t0:.0f}s', flush=True)
         if stop['now']:
