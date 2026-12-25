@@ -391,16 +391,6 @@ class Image2PointsModel(Multiview3D):
         self.corr_score_depth = corr_depth
         self.corr_score_norm = nn.LayerNorm(self.dec_embed_dim)
         self.corr_score_proj = Mlp(in_features=self.dec_embed_dim, out_features=1)
-        self._detr_head = head_factory('3detr', 'bboxes', self, num_classes=10)
-
-    def set_freeze(self, freeze):
-        if freeze == 'detr_head_only':
-            for param in self.parameters():
-                param.requires_grad = False
-            for param in self._detr_head.parameters():
-                param.requires_grad = True
-        else:
-            super().set_freeze(freeze)
 
     def get_corr_score(self, views, ref_id, depth=-1):
         """Get the correlation score between the reference view and each source view
@@ -502,11 +492,6 @@ class Image2PointsModel(Multiview3D):
                 res_ref = self._downstream_head(1, [tok.float() for tok in dec_feats_ref], ref_shapes.reshape(-1,2))
                 res_src = self._downstream_head(2, [tok.float() for tok in dec_feats_src], src_shapes.reshape(-1,2))
                 # print(res_ref['pts3d'].shape, res_src['pts3d'].shape, res_ref['conf'].shape, res_src['conf'].shape)
-                bbox_res_ref = self._detr_head([tok.float() for tok in dec_feats_ref])
-                res_ref['pred_logits'] = bbox_res_ref['pred_logits']
-                res_ref['pred_boxes'] = bbox_res_ref['pred_boxes']
-                if 'aux_outputs' in bbox_res_ref:
-                    res_ref['aux_outputs'] = bbox_res_ref['aux_outputs']
         
         if return_corr_score:
             dec_feats_shallow = dec_feats_src[self.corr_score_depth] # (src*B, S, D)
@@ -523,16 +508,6 @@ class Image2PointsModel(Multiview3D):
                 rel_id = ref_ids.index(id)
                 res['pts3d'] = res_ref['pts3d'][rel_id*B:(rel_id+1)*B]
                 res['conf'] = res_ref['conf'][rel_id*B:(rel_id+1)*B]
-                res['pred_logits'] = res_ref['pred_logits'][rel_id*B:(rel_id+1)*B]
-                res['pred_boxes'] = res_ref['pred_boxes'][rel_id*B:(rel_id+1)*B]
-                if 'aux_outputs' in res_ref:
-                    res['aux_outputs'] = [
-                        {
-                            'pred_logits': aux['pred_logits'][rel_id*B:(rel_id+1)*B],
-                            'pred_boxes': aux['pred_boxes'][rel_id*B:(rel_id+1)*B],
-                        }
-                        for aux in res_ref['aux_outputs']
-                    ]
             else:
                 rel_id = src_ids.index(id)
                 res['pts3d_in_other_view'] = res_src['pts3d'][rel_id*B:(rel_id+1)*B]
