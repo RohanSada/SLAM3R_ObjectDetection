@@ -38,6 +38,8 @@ This repository builds on the full SLAM3R codebase and adds training, inference,
 
 ---
 
+> **New:** [SLAM3R + 3DETR on ARKitScenes](arkitscenes_3detr/README.md): dataset prep, training and results.
+
 ## What's New
 
 This fork extends the original SLAM3R project with 3D object detection capabilities:
